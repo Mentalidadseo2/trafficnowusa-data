@@ -1,0 +1,41 @@
+// California Highway Patrol live incidents (CAD feed) -> trafficnowusa.com
+import { get, push } from './lib.mjs';
+
+const xml = await get('https://media.chp.ca.gov/sa_xml/sa.xml', { timeout: 90000 });
+const v = (b, t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return m ? m[1].replace(/^"|"$/g, '').trim() : ''; };
+const off = (new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'shortOffset' }).match(/GMT([+-]\d+)/) || [, '-8'])[1];
+const tz = (off.startsWith('-') ? '-' : '+') + String(Math.abs(+off)).padStart(2, '0') + ':00';
+const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+
+const out = [], seen = new Set();
+let logs = 0;
+for (const m of xml.matchAll(/<Log ID="([^"]+)">([\s\S]*?)<\/Log>/g)) {
+  logs++;
+  const id = m[1], b = m[2];
+  if (seen.has(id)) continue; seen.add(id);
+  const typ = v(b, 'LogType'), lt = typ.toLowerCase();
+  let type = null;
+  if (/collision/.test(lt)) type = 'crash';
+  else if (/sig ?alert|closure|road closed/.test(lt)) type = 'closure';
+  else if (/hazard|debris|fire|flood|animal|wrong way/.test(lt)) type = 'hazard';
+  if (!type) continue;
+  const loc = v(b, 'Location');
+  const r = loc.match(/\b(I|US|SR)\s*-?\s*(\d+)\s*([NSEW])?\b/i);
+  if (!r) continue;
+  const road = (r[1].toUpperCase() === 'I' ? 'I' : r[1].toUpperCase()) + '-' + r[2];
+  const ll = v(b, 'LATLON').split(':');
+  const lat = ll.length === 2 ? Number(ll[0]) / 1e6 : 0, lon = ll.length === 2 ? -Number(ll[1]) / 1e6 : 0;
+  let start = '';
+  const t = v(b, 'LogTime').match(/(\w{3})\s+(\d+)\s+(\d{4})\s+(\d+):(\d+)\s*(AM|PM)/i);
+  if (t) {
+    const h = (+t[4] % 12) + (t[6].toUpperCase() === 'PM' ? 12 : 0);
+    start = `${t[3]}-${String(MON[t[1]] || 1).padStart(2, '0')}-${t[2].padStart(2, '0')}T${String(h).padStart(2, '0')}:${t[5]}:00${tz}`;
+  }
+  const cross = (loc.split('/')[1] || '').trim(), area = v(b, 'Area');
+  out.push({ id, road, dir: r[3] ? r[3].toUpperCase() : '', type,
+             desc: typ.replace(/^\d+[A-Z]?-/, '').replace(/^Trfc /i, 'Traffic '),
+             loc: [cross ? 'at ' + cross : '', area].filter(Boolean).join(', '), county: '', lat, lon, start });
+}
+console.log(`CHP feed: ${xml.length} bytes, ${logs} logs, ${out.length} highway incidents kept`);
+if (!logs) { console.log(xml.slice(0, 1500)); throw new Error('No <Log> entries found: feed format changed?'); }
+await push('CA', 'incidents', out);
