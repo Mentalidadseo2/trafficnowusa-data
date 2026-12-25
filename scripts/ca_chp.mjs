@@ -7,9 +7,17 @@ const off = (new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles
 const tz = (off.startsWith('-') ? '-' : '+') + String(Math.abs(+off)).padStart(2, '0') + ':00';
 const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 
+// CHP shorthand -> plain English
+const CODES = { JEO: 'just east of', JWO: 'just west of', JNO: 'just north of', JSO: 'just south of', ONR: 'on-ramp', OFR: 'off-ramp',
+  NB: 'northbound', SB: 'southbound', EB: 'eastbound', WB: 'westbound', CON: 'connector', MM: 'mile marker' };
+const plain = s => s.replace(/\b(JEO|JWO|JNO|JSO|ONR|OFR|NB|SB|EB|WB|CON|MM)\b/g, k => CODES[k]);
+const kind = t => t.replace(/^\d+[A-Z]?-/, '').replace(/^Trfc /i, 'Traffic ')
+  .replace(/Collision-No Inj/i, 'Collision, no injuries').replace(/Collision-Unkn Inj/i, 'Collision, injuries unknown')
+  .replace(/Collision-Minor Inj/i, 'Collision, minor injuries').replace(/Collision-1141 Enrt/i, 'Collision, ambulance responding')
+  .replace(/Collision-1141/i, 'Collision, ambulance requested');
 const out = [], seen = new Set();
 let logs = 0;
-for (const m of xml.matchAll(/<Log ID="([^"]+)">([\s\S]*?)<\/Log>/g)) {
+for (const m of xml.matchAll(/<Log\s+ID\s*=\s*"([^"]+)"\s*>([\s\S]*?)<\/Log>/g)) {
   logs++;
   const id = m[1], b = m[2];
   if (seen.has(id)) continue; seen.add(id);
@@ -31,10 +39,10 @@ for (const m of xml.matchAll(/<Log ID="([^"]+)">([\s\S]*?)<\/Log>/g)) {
     const h = (+t[4] % 12) + (t[6].toUpperCase() === 'PM' ? 12 : 0);
     start = `${t[3]}-${String(MON[t[1]] || 1).padStart(2, '0')}-${t[2].padStart(2, '0')}T${String(h).padStart(2, '0')}:${t[5]}:00${tz}`;
   }
-  const cross = (loc.split('/')[1] || '').trim(), area = v(b, 'Area');
+  const cross = (loc.split('/')[1] || '').trim(), area = v(b, 'Area'), ld = v(b, 'LocationDesc');
   out.push({ id, road, dir: r[3] ? r[3].toUpperCase() : '', type,
-             desc: typ.replace(/^\d+[A-Z]?-/, '').replace(/^Trfc /i, 'Traffic '),
-             loc: [cross ? 'at ' + cross : '', area].filter(Boolean).join(', '), county: '', lat, lon, start });
+             desc: kind(typ),
+             loc: [cross ? 'at ' + cross + (ld ? ' (' + plain(ld) + ')' : '') : plain(ld), area].filter(Boolean).join(', '), county: '', lat, lon, start });
 }
 console.log(`CHP feed: ${xml.length} bytes, ${logs} logs, ${out.length} highway incidents kept`);
 if (!logs) { console.log(xml.slice(0, 1500)); throw new Error('No <Log> entries found: feed format changed?'); }
