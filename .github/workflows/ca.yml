@@ -1,20 +1,29 @@
 name: California incidents (CHP)
+# GitHub retrasa mucho los cron (en la práctica cada 4-7 h), así que cada ejecución
+# se queda ~5 h 50 min repitiendo la descarga cada 5 min. La siguiente queda en cola
+# (cancel-in-progress: false) y arranca en cuanto termina la anterior.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 concurrency:
   group: ca-chp
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/ca_chp.mjs
+      - name: Bucle cada 5 min
         env:
           TNU_KEY: ${{ secrets.TNU_KEY }}
+        run: |
+          fin=$(( $(date +%s) + 350*60 ))
+          while [ $(date +%s) -lt $fin ]; do
+            node scripts/ca_chp.mjs || echo "fallo puntual, sigo"
+            sleep 300
+          done
