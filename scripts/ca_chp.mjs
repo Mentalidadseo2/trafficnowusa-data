@@ -40,7 +40,7 @@ for (const m of xml.matchAll(/<Log\s+ID\s*=\s*"([^"]+)"\s*>([\s\S]*?)<\/Log>/g))
     start = `${t[3]}-${String(MON[t[1]] || 1).padStart(2, '0')}-${t[2].padStart(2, '0')}T${String(h).padStart(2, '0')}:${t[5]}:00${tz}`;
   }
   const ab = t => t.replace(/\bSr\s?(\d+)/gi, 'SR-$1').replace(/\bI\s?(\d+)\b/g, 'I-$1').replace(/\bOnr\b/gi, 'on-ramp').replace(/\bOfr\b/gi, 'off-ramp')
-    .replace(/\bCon\b/g, 'connector').replace(/\b([NSEW])o\b/g, (m, d) => ({N: 'north', S: 'south', E: 'east', W: 'west'})[d] + ' of')
+    .replace(/\bCon\b/g, 'connector').replace(/^(.+?)\s+([NSEW])o$/, (m, x, d) => ({N: 'north', S: 'south', E: 'east', W: 'west'})[d] + ' of ' + x)
     .replace(/\b(EO|WO|NO|SO)\b/g, m => ({EO: 'east of', WO: 'west of', NO: 'north of', SO: 'south of'})[m]);
   const cross = ab((loc.split('/')[1] || '').trim()), area = v(b, 'Area'), ld = v(b, 'LocationDesc');
   out.push({ id, road, dir: r[3] ? r[3].toUpperCase() : '', type,
