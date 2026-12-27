@@ -39,7 +39,10 @@ for (const m of xml.matchAll(/<Log\s+ID\s*=\s*"([^"]+)"\s*>([\s\S]*?)<\/Log>/g))
     const h = (+t[4] % 12) + (t[6].toUpperCase() === 'PM' ? 12 : 0);
     start = `${t[3]}-${String(MON[t[1]] || 1).padStart(2, '0')}-${t[2].padStart(2, '0')}T${String(h).padStart(2, '0')}:${t[5]}:00${tz}`;
   }
-  const cross = (loc.split('/')[1] || '').trim(), area = v(b, 'Area'), ld = v(b, 'LocationDesc');
+  const ab = t => t.replace(/\bSr\s?(\d+)/gi, 'SR-$1').replace(/\bI\s?(\d+)\b/g, 'I-$1').replace(/\bOnr\b/gi, 'on-ramp').replace(/\bOfr\b/gi, 'off-ramp')
+    .replace(/\bCon\b/g, 'connector').replace(/\b([NSEW])o\b/g, (m, d) => ({N: 'north', S: 'south', E: 'east', W: 'west'})[d] + ' of')
+    .replace(/\b(EO|WO|NO|SO)\b/g, m => ({EO: 'east of', WO: 'west of', NO: 'north of', SO: 'south of'})[m]);
+  const cross = ab((loc.split('/')[1] || '').trim()), area = v(b, 'Area'), ld = v(b, 'LocationDesc');
   out.push({ id, road, dir: r[3] ? r[3].toUpperCase() : '', type,
              desc: kind(typ),
              loc: [cross ? 'at ' + cross + (ld ? ' (' + plain(ld) + ')' : '') : plain(ld), area].filter(Boolean).join(', '), county: '', lat, lon, start });
