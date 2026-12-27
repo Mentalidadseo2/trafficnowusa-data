@@ -45,7 +45,7 @@ for (const m of xml.matchAll(/<Log\s+ID\s*=\s*"([^"]+)"\s*>([\s\S]*?)<\/Log>/g))
   const cross = ab((loc.split('/')[1] || '').trim()), area = v(b, 'Area'), ld = v(b, 'LocationDesc');
   out.push({ id, road, dir: r[3] ? r[3].toUpperCase() : '', type,
              desc: kind(typ),
-             loc: [cross ? 'at ' + cross + (ld ? ' (' + plain(ld) + ')' : '') : plain(ld), area].filter(Boolean).join(', '), county: '', lat, lon, start });
+             loc: [cross ? (/^(north|south|east|west) of /.test(cross) ? '' : 'at ') + cross + (ld ? ' (' + plain(ld) + ')' : '') : plain(ld), area].filter(Boolean).join(', '), county: '', lat, lon, start });
 }
 console.log(`CHP feed: ${xml.length} bytes, ${logs} logs, ${out.length} highway incidents kept`);
 if (!logs) { console.log(xml.slice(0, 1500)); throw new Error('No <Log> entries found: feed format changed?'); }
